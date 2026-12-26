@@ -1,0 +1,1339 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Задачи на день</title>
+<script>
+  // Тема применяется до отрисовки, чтобы не было вспышки
+  (function () {
+    try {
+      var t = localStorage.getItem('day-tasks-theme');
+      if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+    } catch (e) {}
+  })();
+</script>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0d0f14;
+    --surface: #161a22;
+    --surface-2: #1d222c;
+    --border: rgba(255, 255, 255, 0.07);
+    --border-strong: rgba(255, 255, 255, 0.13);
+    --text: #e8ecf3;
+    --muted: #8a93a6;
+    --accent: #7c6cff;
+    --accent-2: #4ade80;
+    --danger: #ff6b7a;
+    --warn: #fbbf24;
+    --ok: #4ade80;
+    --glow: rgba(124, 108, 255, 0.16);
+    --title-1: #ffffff;
+    --title-2: #c3bdff;
+    --title-3: #7c6cff;
+    --check-border: #3d4658;
+    --shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+    --toast-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    --danger-bg: rgba(255, 107, 122, 0.12);
+    --radius: 12px;
+  }
+
+  html[data-theme="light"] {
+    color-scheme: light;
+    --bg: #f3f4fa;
+    --surface: #ffffff;
+    --surface-2: #eceef7;
+    --border: rgba(20, 24, 40, 0.08);
+    --border-strong: rgba(20, 24, 40, 0.16);
+    --text: #1b1f2a;
+    --muted: #6b7385;
+    --accent: #6a5ae0;
+    --accent-2: #22c55e;
+    --danger: #e5484d;
+    --warn: #e59a0b;
+    --ok: #16a34a;
+    --glow: rgba(106, 90, 224, 0.13);
+    --title-1: #1b1f2a;
+    --title-2: #4b3fc4;
+    --title-3: #6a5ae0;
+    --check-border: #b3bacb;
+    --shadow: 0 14px 30px rgba(30, 35, 60, 0.14);
+    --toast-shadow: 0 10px 30px rgba(30, 35, 60, 0.16);
+    --danger-bg: rgba(229, 72, 77, 0.1);
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    padding: 44px 16px 72px;
+    display: flex;
+    justify-content: center;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", "Helvetica Neue", Arial, sans-serif;
+    font-size: 15px;
+    color: var(--text);
+    background:
+      radial-gradient(700px 380px at 50% -10%, var(--glow), transparent 70%),
+      var(--bg);
+    -webkit-font-smoothing: antialiased;
+    transition: background-color 0.3s ease, color 0.3s ease;
+  }
+
+  .app { width: 100%; max-width: 600px; }
+
+  /* Шапка */
+  .topbar {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 22px;
+  }
+
+  .app__date {
+    margin: 0 0 6px;
+    font-size: 12px;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .app__title {
+    margin: 0;
+    font-size: clamp(28px, 5vw, 36px);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    background: linear-gradient(90deg, var(--title-1) 0%, var(--title-2) 55%, var(--title-3) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .topbar__actions { display: flex; gap: 8px; flex-shrink: 0; }
+
+  .icon-btn {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    background: var(--surface);
+    color: var(--muted);
+    cursor: pointer;
+    transition: color 0.2s, background 0.2s, border-color 0.2s, transform 0.15s;
+  }
+  .icon-btn:hover { color: var(--text); background: var(--surface-2); border-color: var(--border-strong); }
+  .icon-btn:active { transform: scale(0.94); }
+  .icon-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .icon-btn svg { width: 18px; height: 18px; display: block; }
+  .icon-btn .icon-moon { display: none; }
+  html[data-theme="light"] .icon-btn .icon-sun { display: none; }
+  html[data-theme="light"] .icon-btn .icon-moon { display: block; }
+
+  /* Поле ввода, приоритет, кнопка */
+  .form { display: flex; gap: 10px; align-items: stretch; }
+
+  .form__input {
+    flex: 1;
+    min-width: 0;
+    padding: 14px 16px;
+    font: inherit;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+  }
+  .form__input::placeholder { color: var(--muted); }
+  .form__input:focus {
+    outline: none;
+    border-color: var(--accent);
+    background: var(--surface-2);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+
+  .priority {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 4px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+
+  .priority__btn {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 38px;
+    padding: 0;
+    border: none;
+    border-radius: 9px;
+    background: transparent;
+    cursor: pointer;
+    transition: background 0.2s, box-shadow 0.2s, transform 0.15s;
+  }
+  .priority__btn:hover { background: var(--surface-2); }
+  .priority__btn:active { transform: scale(0.92); }
+  .priority__btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .priority__btn[aria-checked="true"] {
+    background: var(--surface-2);
+    box-shadow: inset 0 0 0 1px var(--border-strong);
+  }
+
+  .dot {
+    display: block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: currentColor;
+    box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 20%, transparent);
+    transition: box-shadow 0.2s, transform 0.15s;
+  }
+  .dot--low { color: var(--ok); }
+  .dot--medium { color: var(--warn); }
+  .dot--high { color: var(--danger); }
+  .priority__btn[aria-checked="true"] .dot {
+    box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 30%, transparent);
+    transform: scale(1.1);
+  }
+
+  .form__submit {
+    padding: 0 20px;
+    font: inherit;
+    font-weight: 600;
+    color: #fff;
+    white-space: nowrap;
+    background: linear-gradient(135deg, var(--accent), #5b8cff);
+    border: none;
+    border-radius: var(--radius);
+    cursor: pointer;
+    box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 34%, transparent);
+    transition: transform 0.15s ease, box-shadow 0.2s ease, filter 0.2s ease;
+  }
+  .form__submit:hover { transform: translateY(-1px); filter: brightness(1.06); }
+  .form__submit:active { transform: translateY(0) scale(0.97); }
+  .form__submit:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+
+  /* Прогресс */
+  .stats { margin-top: 18px; }
+  .stats[hidden] { display: none; }
+  .stats__row {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 8px;
+    font-size: 13px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .progress {
+    height: 6px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--text) 10%, transparent);
+    overflow: hidden;
+  }
+  .progress__bar {
+    width: 0;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    transition: width 0.35s ease;
+  }
+
+  /* Панель фильтров */
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 14px;
+  }
+
+  .filters {
+    display: inline-flex;
+    padding: 4px;
+    gap: 2px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    max-width: 100%;
+  }
+
+  .filter {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 12px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--muted);
+    white-space: nowrap;
+    background: transparent;
+    border: none;
+    border-radius: 9px;
+    cursor: pointer;
+    transition: color 0.2s, background 0.2s, box-shadow 0.2s;
+  }
+  .filter:hover { color: var(--text); }
+  .filter:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .filter.is-active {
+    color: var(--text);
+    background: var(--surface-2);
+    box-shadow: inset 0 0 0 1px var(--border-strong);
+  }
+
+  .filter__count {
+    padding: 1px 6px;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+    background: color-mix(in srgb, var(--text) 9%, transparent);
+    border-radius: 999px;
+    transition: background 0.2s, color 0.2s;
+  }
+  .filter.is-active .filter__count {
+    color: var(--text);
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+
+  .clear-btn {
+    padding: 9px 14px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--muted);
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    cursor: pointer;
+    transition: color 0.2s, background 0.2s, border-color 0.2s, opacity 0.2s;
+  }
+  .clear-btn:hover:not(:disabled) {
+    color: var(--danger);
+    border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+    background: var(--danger-bg);
+  }
+  .clear-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .clear-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* Список задач */
+  .list {
+    list-style: none;
+    margin: 16px 0 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .task {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 10px 10px 10px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    transition: background 0.2s, border-color 0.2s, box-shadow 0.2s;
+  }
+  .task:hover { background: var(--surface-2); border-color: var(--border-strong); }
+
+  .task--new { animation: task-in 0.3s cubic-bezier(0.22, 0.9, 0.36, 1); }
+
+  @keyframes task-in {
+    from { opacity: 0; transform: translateY(-8px) scale(0.98); }
+    to   { opacity: 1; transform: none; }
+  }
+
+  .task.removing {
+    animation: task-out 0.22s ease forwards;
+    pointer-events: none;
+  }
+  @keyframes task-out {
+    to { opacity: 0; transform: translateX(24px) scale(0.96); }
+  }
+
+  .task.dragging {
+    position: relative;
+    z-index: 10;
+    background: var(--surface-2);
+    border-color: var(--accent);
+    box-shadow: var(--shadow);
+  }
+
+  /* Ручка перетаскивания */
+  .task__handle {
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 30px;
+    padding: 0;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--muted);
+    cursor: grab;
+    touch-action: none;
+    transition: color 0.2s, background 0.2s;
+  }
+  .task__handle svg { width: 16px; height: 16px; display: block; }
+  .task__handle:hover { color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
+  .task__handle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .task.dragging .task__handle { cursor: grabbing; }
+
+  /* Кастомный чекбокс */
+  .task__check {
+    appearance: none;
+    -webkit-appearance: none;
+    flex-shrink: 0;
+    width: 22px;
+    height: 22px;
+    margin: 0;
+    position: relative;
+    border: 1.5px solid var(--check-border);
+    border-radius: 7px;
+    background: transparent;
+    cursor: pointer;
+    transition: background 0.2s, border-color 0.2s, box-shadow 0.2s;
+  }
+  .task__check:hover { border-color: var(--accent); }
+  .task__check:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .task__check::after {
+    content: "";
+    position: absolute;
+    left: 7px;
+    top: 3px;
+    width: 5px;
+    height: 10px;
+    border: solid #fff;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg) scale(0);
+    transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .task__check:checked {
+    border-color: transparent;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 38%, transparent);
+  }
+  .task__check:checked::after { transform: rotate(45deg) scale(1); }
+
+  /* Цветная точка приоритета */
+  .task__dot {
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    cursor: pointer;
+    transition: transform 0.15s ease;
+  }
+  .task__dot::before {
+    content: "";
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: currentColor;
+    box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 22%, transparent);
+    transition: box-shadow 0.2s;
+  }
+  .task__dot:hover { transform: scale(1.25); }
+  .task__dot:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .task__dot.dot--low { color: var(--ok); }
+  .task__dot.dot--medium { color: var(--warn); }
+  .task__dot.dot--high { color: var(--danger); }
+
+  /* Текст задачи и анимированное зачёркивание */
+  .task__text {
+    flex: 1;
+    min-width: 0;
+    position: relative;
+    line-height: 1.45;
+    color: var(--text);
+    overflow-wrap: anywhere;
+    cursor: text;
+    transition: color 0.25s ease;
+  }
+  .task__text::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 0;
+    height: 1.5px;
+    background: currentColor;
+    opacity: 0.55;
+    transition: width 0.28s ease;
+  }
+  .task.completed .task__text { color: var(--muted); }
+  .task.completed .task__text::after { width: 100%; }
+
+  .task__edit {
+    flex: 1;
+    min-width: 0;
+    padding: 3px 8px;
+    font: inherit;
+    color: var(--text);
+    background: var(--surface-2);
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    outline: none;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
+  }
+
+  /* Кнопка удаления */
+  .task__delete {
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: none;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    transition: color 0.2s, background 0.2s, transform 0.15s;
+  }
+  .task__delete svg { width: 17px; height: 17px; display: block; }
+  .task__delete:hover { color: var(--danger); background: var(--danger-bg); }
+  .task__delete:active { transform: scale(0.9); }
+  .task__delete:focus-visible { outline: 2px solid var(--danger); outline-offset: 2px; }
+
+  /* Пустое состояние */
+  .empty {
+    margin-top: 36px;
+    text-align: center;
+    animation: task-in 0.3s ease;
+  }
+  .empty[hidden] { display: none; }
+  .empty__icon {
+    width: 52px;
+    height: 52px;
+    margin: 0 auto 14px;
+    display: grid;
+    place-items: center;
+    border-radius: 16px;
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+    color: var(--accent);
+    font-size: 22px;
+    font-weight: 700;
+  }
+  .empty__title { margin: 0 0 6px; font-size: 16px; font-weight: 600; }
+  .empty__text { margin: 0; font-size: 14px; color: var(--muted); }
+
+  /* Тост */
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    z-index: 60;
+    padding: 10px 16px;
+    font-size: 13px;
+    color: var(--text);
+    background: var(--surface-2);
+    border: 1px solid var(--border-strong);
+    border-radius: 999px;
+    box-shadow: var(--toast-shadow);
+    opacity: 0;
+    transform: translate(-50%, 16px);
+    pointer-events: none;
+    transition: opacity 0.25s ease, transform 0.25s ease;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  /* Конфетти */
+  .confetti {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    pointer-events: none;
+  }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  @media (max-width: 540px) {
+    body { padding-top: 32px; }
+    .form { flex-wrap: wrap; }
+    .form__input { flex: 1 1 100%; }
+    .priority { flex: 1; }
+    .form__submit { flex: 0 0 auto; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+</style>
+</head>
+<body>
+<main class="app">
+  <header class="topbar">
+    <div>
+      <p class="app__date" id="today"></p>
+      <h1 class="app__title">Задачи на день</h1>
+    </div>
+    <div class="topbar__actions">
+      <button type="button" class="icon-btn" id="theme-toggle" aria-label="Включить светлую тему" title="Сменить тему">
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/>
+          <path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/>
+          <path d="M2 12h2"/><path d="M20 12h2"/>
+          <path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
+        </svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
+      </button>
+      <button type="button" class="icon-btn" id="export-btn" aria-label="Экспортировать задачи в файл" title="Экспорт в файл">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>
+        </svg>
+      </button>
+      <button type="button" class="icon-btn" id="import-btn" aria-label="Импортировать задачи из файла" title="Импорт из файла">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/>
+        </svg>
+      </button>
+      <input type="file" id="import-file" accept=".json,application/json" hidden>
+    </div>
+  </header>
+
+  <form class="form" id="task-form" autocomplete="off">
+    <label class="sr-only" for="task-input">Новая задача</label>
+    <input class="form__input" id="task-input" type="text" maxlength="200" placeholder="Что нужно сделать?">
+    <div class="priority" id="priority" role="radiogroup" aria-label="Приоритет новой задачи">
+      <button type="button" class="priority__btn" role="radio" aria-checked="false" data-priority="low" title="Низкий приоритет" aria-label="Низкий приоритет"><span class="dot dot--low"></span></button>
+      <button type="button" class="priority__btn" role="radio" aria-checked="true" data-priority="medium" title="Средний приоритет" aria-label="Средний приоритет"><span class="dot dot--medium"></span></button>
+      <button type="button" class="priority__btn" role="radio" aria-checked="false" data-priority="high" title="Высокий приоритет" aria-label="Высокий приоритет"><span class="dot dot--high"></span></button>
+    </div>
+    <button class="form__submit" type="submit">Добавить</button>
+  </form>
+
+  <section class="stats" id="stats" hidden>
+    <div class="stats__row">
+      <span id="counter" aria-live="polite">Выполнено 0 из 0</span>
+      <span id="percent">0%</span>
+    </div>
+    <div class="progress"><div class="progress__bar" id="progress-bar"></div></div>
+  </section>
+
+  <div class="toolbar">
+    <div class="filters" id="filters" role="group" aria-label="Фильтр задач">
+      <button type="button" class="filter is-active" data-filter="all" aria-pressed="true">Все <span class="filter__count" data-count="all">0</span></button>
+      <button type="button" class="filter" data-filter="active" aria-pressed="false">Активные <span class="filter__count" data-count="active">0</span></button>
+      <button type="button" class="filter" data-filter="done" aria-pressed="false">Выполненные <span class="filter__count" data-count="done">0</span></button>
+    </div>
+    <button type="button" class="clear-btn" id="clear-done" disabled>Очистить выполненные</button>
+  </div>
+
+  <ul class="list" id="task-list" aria-label="Список задач"></ul>
+
+  <div class="empty" id="empty">
+    <div class="empty__icon" id="empty-icon" aria-hidden="true">✓</div>
+    <p class="empty__title" id="empty-title">Пока пусто</p>
+    <p class="empty__text" id="empty-text">Добавьте первую задачу — и она появится здесь.</p>
+  </div>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  const STORAGE_KEY = 'day-tasks-v1';
+  const THEME_KEY = 'day-tasks-theme';
+  const PRIORITIES = ['low', 'medium', 'high'];
+  const PRIORITY_LABELS = { low: 'Низкий', medium: 'Средний', high: 'Высокий' };
+
+  const ICONS = {
+    trash:
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
+      'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/>' +
+      '<path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>' +
+      '<path d="M10 11v6"/><path d="M14 11v6"/></svg>',
+    grip:
+      '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">' +
+      '<circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/>' +
+      '<circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/>' +
+      '<circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg>'
+  };
+
+  const html = document.documentElement;
+  const form = document.getElementById('task-form');
+  const input = document.getElementById('task-input');
+  const list = document.getElementById('task-list');
+  const empty = document.getElementById('empty');
+  const emptyIcon = document.getElementById('empty-icon');
+  const emptyTitle = document.getElementById('empty-title');
+  const emptyText = document.getElementById('empty-text');
+  const stats = document.getElementById('stats');
+  const counter = document.getElementById('counter');
+  const percent = document.getElementById('percent');
+  const progressBar = document.getElementById('progress-bar');
+  const today = document.getElementById('today');
+  const toastEl = document.getElementById('toast');
+  const clearBtn = document.getElementById('clear-done');
+  const filtersEl = document.getElementById('filters');
+  const filterBtns = Array.prototype.slice.call(filtersEl.querySelectorAll('.filter'));
+  const countEls = {
+    all: filtersEl.querySelector('[data-count="all"]'),
+    active: filtersEl.querySelector('[data-count="active"]'),
+    done: filtersEl.querySelector('[data-count="done"]')
+  };
+  const priorityEl = document.getElementById('priority');
+  const priorityBtns = Array.prototype.slice.call(priorityEl.querySelectorAll('.priority__btn'));
+  const themeBtn = document.getElementById('theme-toggle');
+  const exportBtn = document.getElementById('export-btn');
+  const importBtn = document.getElementById('import-btn');
+  const importFile = document.getElementById('import-file');
+
+  const state = { tasks: loadTasks(), filter: 'all', priority: 'medium' };
+  const knownIds = new Set();
+  let lastPct = null;
+  let drag = null;
+
+  // ---------- Хранение ----------
+
+  function createId() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  }
+
+  function loadTasks() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return [];
+      return parsed
+        .filter(function (t) { return t && typeof t.text === 'string' && t.text.trim() !== ''; })
+        .map(function (t) {
+          return {
+            id: String(t.id || createId()),
+            text: t.text,
+            done: Boolean(t.done),
+            priority: PRIORITIES.indexOf(t.priority) !== -1 ? t.priority : 'medium'
+          };
+        });
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function saveTasks() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state.tasks));
+    } catch (e) {
+      // Хранилище недоступно (приватный режим, переполнение) — работаем без сохранения
+    }
+  }
+
+  // ---------- Утилиты ----------
+
+  let toastTimer = null;
+  function showToast(message) {
+    toastEl.textContent = message;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 2200);
+  }
+
+  function matchesFilter(task) {
+    if (state.filter === 'active') return !task.done;
+    if (state.filter === 'done') return task.done;
+    return true;
+  }
+
+  function findTask(id) {
+    for (let i = 0; i < state.tasks.length; i++) {
+      if (state.tasks[i].id === id) return state.tasks[i];
+    }
+    return null;
+  }
+
+  // ---------- Отрисовка ----------
+
+  function applyPriority(el, priority) {
+    el.classList.remove('dot--low', 'dot--medium', 'dot--high');
+    el.classList.add('dot--' + priority);
+    el.dataset.priority = priority;
+    const label = 'Приоритет: ' + PRIORITY_LABELS[priority] + '. Нажмите, чтобы изменить';
+    el.title = label;
+    el.setAttribute('aria-label', label);
+  }
+
+  function createTaskElement(task, animate) {
+    const li = document.createElement('li');
+    li.className = 'task' + (task.done ? ' completed' : '') + (animate ? ' task--new' : '');
+    li.dataset.id = task.id;
+
+    const handle = document.createElement('button');
+    handle.type = 'button';
+    handle.className = 'task__handle';
+    handle.title = 'Перетащить';
+    handle.setAttribute('aria-label', 'Перетащить задачу');
+    handle.innerHTML = ICONS.grip;
+
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.className = 'task__check';
+    checkbox.checked = task.done;
+    checkbox.setAttribute('aria-label', 'Отметить задачу выполненной: ' + task.text);
+
+    const dot = document.createElement('button');
+    dot.type = 'button';
+    dot.className = 'task__dot';
+    applyPriority(dot, task.priority);
+
+    const text = document.createElement('span');
+    text.className = 'task__text';
+    text.textContent = task.text;
+    text.title = 'Нажмите, чтобы изменить';
+
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'task__delete';
+    del.setAttribute('aria-label', 'Удалить задачу: ' + task.text);
+    del.innerHTML = ICONS.trash;
+
+    li.append(handle, checkbox, dot, text, del);
+    return li;
+  }
+
+  function render() {
+    const visible = state.tasks.filter(matchesFilter);
+    const visibleIds = new Set(visible.map(function (t) { return t.id; }));
+
+    // Удаляем из DOM то, что не проходит фильтр
+    const nodeById = new Map();
+    Array.prototype.slice.call(list.children).forEach(function (el) {
+      if (visibleIds.has(el.dataset.id)) nodeById.set(el.dataset.id, el);
+      else el.remove();
+    });
+
+    // Расставляем узлы в порядке массива задач
+    visible.forEach(function (task, index) {
+      let el = nodeById.get(task.id);
+      if (!el) {
+        el = createTaskElement(task, !knownIds.has(task.id));
+        knownIds.add(task.id);
+        nodeById.set(task.id, el);
+      }
+      const ref = list.children[index] || null;
+      if (ref !== el) list.insertBefore(el, ref);
+    });
+
+    updateStats();
+    updateEmpty();
+    updateToolbar();
+    updateFilterUI();
+  }
+
+  function updateStats() {
+    const total = state.tasks.length;
+    let done = 0;
+    state.tasks.forEach(function (t) { if (t.done) done++; });
+    const pct = total ? Math.round((done / total) * 100) : 0;
+
+    stats.hidden = total === 0;
+    counter.textContent = 'Выполнено ' + done + ' из ' + total;
+    percent.textContent = pct + '%';
+    progressBar.style.width = pct + '%';
+
+    // Конфетти в момент достижения 100%
+    if (lastPct !== null && pct === 100 && lastPct < 100 && total > 0) launchConfetti();
+    lastPct = pct;
+  }
+
+  function updateEmpty() {
+    const visible = state.tasks.filter(matchesFilter).length;
+    empty.hidden = visible !== 0;
+    if (visible !== 0) return;
+
+    if (state.tasks.length === 0) {
+      emptyIcon.textContent = '✓';
+      emptyTitle.textContent = 'Пока пусто';
+      emptyText.textContent = 'Добавьте первую задачу — и она появится здесь.';
+    } else if (state.filter === 'active') {
+      emptyIcon.textContent = '🎉';
+      emptyTitle.textContent = 'Нет активных задач';
+      emptyText.textContent = 'Всё выполнено — отличная работа!';
+    } else if (state.filter === 'done') {
+      emptyIcon.textContent = '○';
+      emptyTitle.textContent = 'Нет выполненных задач';
+      emptyText.textContent = 'Отметьте задачу галочкой, и она появится здесь.';
+    }
+  }
+
+  function updateToolbar() {
+    const total = state.tasks.length;
+    let done = 0;
+    state.tasks.forEach(function (t) { if (t.done) done++; });
+    countEls.all.textContent = total;
+    countEls.active.textContent = total - done;
+    countEls.done.textContent = done;
+    clearBtn.disabled = done === 0;
+  }
+
+  function updateFilterUI() {
+    filterBtns.forEach(function (btn) {
+      const active = btn.dataset.filter === state.filter;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+  }
+
+  function updatePriorityUI() {
+    priorityBtns.forEach(function (btn) {
+      btn.setAttribute('aria-checked', btn.dataset.priority === state.priority ? 'true' : 'false');
+    });
+  }
+
+  // ---------- Плавное удаление узла ----------
+
+  function animateOut(el, done) {
+    el.classList.add('removing');
+    let called = false;
+    const finish = function () {
+      if (called) return;
+      called = true;
+      el.remove();
+      done();
+    };
+    el.addEventListener('animationend', finish, { once: true });
+    setTimeout(finish, 320); // страховка, если анимация отключена
+  }
+
+  // ---------- Действия с задачами ----------
+
+  function deleteTask(task, li) {
+    state.tasks = state.tasks.filter(function (t) { return t.id !== task.id; });
+    saveTasks();
+    animateOut(li, function () {
+      updateStats();
+      updateEmpty();
+      updateToolbar();
+    });
+  }
+
+  function cyclePriority(task, li) {
+    const next = PRIORITIES[(PRIORITIES.indexOf(task.priority) + 1) % PRIORITIES.length];
+    task.priority = next;
+    saveTasks();
+    applyPriority(li.querySelector('.task__dot'), next);
+  }
+
+  function startEdit(task, li) {
+    const textEl = li.querySelector('.task__text');
+    if (!textEl) return;
+
+    const edit = document.createElement('input');
+    edit.type = 'text';
+    edit.className = 'task__edit';
+    edit.value = task.text;
+    edit.maxLength = 200;
+    edit.setAttribute('aria-label', 'Редактировать задачу');
+    textEl.replaceWith(edit);
+    edit.focus();
+    edit.select();
+
+    let finished = false;
+    function commit(save) {
+      if (finished) return;
+      finished = true;
+      const value = edit.value.trim();
+      if (save && value) {
+        task.text = value;
+        saveTasks();
+      }
+      const span = document.createElement('span');
+      span.className = 'task__text';
+      span.textContent = task.text;
+      span.title = 'Нажмите, чтобы изменить';
+      edit.replaceWith(span);
+
+      const del = li.querySelector('.task__delete');
+      if (del) del.setAttribute('aria-label', 'Удалить задачу: ' + task.text);
+      const cb = li.querySelector('.task__check');
+      if (cb) cb.setAttribute('aria-label', 'Отметить задачу выполненной: ' + task.text);
+    }
+
+    edit.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); commit(true); }
+      else if (e.key === 'Escape') { e.preventDefault(); commit(false); }
+    });
+    edit.addEventListener('blur', function () { commit(true); });
+  }
+
+  // ---------- Перетаскивание ----------
+
+  function syncOrderFromDOM() {
+    const order = Array.prototype.map.call(list.children, function (el) { return el.dataset.id; });
+    const visibleSet = new Set(order);
+    const byId = new Map();
+    state.tasks.forEach(function (t) { byId.set(t.id, t); });
+    let i = 0;
+    state.tasks = state.tasks.map(function (t) {
+      return visibleSet.has(t.id) ? byId.get(order[i++]) : t;
+    });
+    saveTasks();
+  }
+
+  function onDragMove(e) {
+    if (!drag || e.pointerId !== drag.pointerId) return;
+
+    drag.li.style.transform = 'translateY(' + (e.clientY - drag.startY) + 'px)';
+
+    const items = [];
+    for (let i = 0; i < list.children.length; i++) {
+      const el = list.children[i];
+      if (el !== drag.li && !el.classList.contains('removing')) items.push(el);
+    }
+
+    let placed = false;
+    for (let i = 0; i < items.length; i++) {
+      const el = items[i];
+      const r = el.getBoundingClientRect();
+      if (e.clientY < r.top + r.height / 2) {
+        if (drag.li.nextElementSibling !== el) {
+          list.insertBefore(drag.li, el);
+          drag.startY = e.clientY;
+          drag.li.style.transform = '';
+        }
+        placed = true;
+        break;
+      }
+    }
+
+    if (!placed && items.length) {
+      const last = items[items.length - 1];
+      if (drag.li.previousElementSibling !== last) {
+        list.appendChild(drag.li);
+        drag.startY = e.clientY;
+        drag.li.style.transform = '';
+      }
+    }
+  }
+
+  function endDrag(e) {
+    if (!drag) return;
+    if (e && e.pointerId !== undefined && e.pointerId !== drag.pointerId) return;
+
+    const d = drag;
+    drag = null;
+    d.li.classList.remove('dragging');
+    d.li.style.transform = '';
+    try { d.handle.releasePointerCapture(d.pointerId); } catch (err) {}
+    syncOrderFromDOM();
+  }
+
+  // ---------- Конфетти ----------
+
+  function launchConfetti() {
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const canvas = document.createElement('canvas');
+    canvas.className = 'confetti';
+    document.body.appendChild(canvas);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) { canvas.remove(); return; }
+
+    const dpr = window.devicePixelRatio || 1;
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    canvas.style.width = W + 'px';
+    canvas.style.height = H + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const colors = ['#7c6cff', '#5b8cff', '#4ade80', '#fbbf24', '#ff6b7a', '#f472b6'];
+    const particles = [];
+
+    [-1, 1].forEach(function (side) {
+      const originX = W / 2 + side * W * 0.32;
+      const originY = H * 0.78;
+      for (let i = 0; i < 70; i++) {
+        particles.push({
+          x: originX + (Math.random() - 0.5) * 30,
+          y: originY + (Math.random() - 0.5) * 20,
+          vx: -side * (3 + Math.random() * 9),
+          vy: -(10 + Math.random() * 10),
+          g: 0.32 + Math.random() * 0.14,
+          w: 6 + Math.random() * 6,
+          h: 8 + Math.random() * 8,
+          rot: Math.random() * Math.PI * 2,
+          vr: (Math.random() - 0.5) * 0.3,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          round: Math.random() < 0.3,
+          life: 0,
+          ttl: 95 + Math.random() * 45
+        });
+      }
+    });
+
+    function tick() {
+      ctx.clearRect(0, 0, W, H);
+      let alive = false;
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        p.life++;
+        if (p.life >= p.ttl) continue;
+        alive = true;
+        p.vy += p.g;
+        p.vx *= 0.992;
+        p.x += p.vx;
+        p.y += p.vy;
+        p.rot += p.vr;
+
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, (1 - p.life / p.ttl) * 2.5);
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+        if (p.round) {
+          ctx.beginPath();
+          ctx.arc(0, 0, p.w / 2, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        }
+        ctx.restore();
+      }
+      if (alive) requestAnimationFrame(tick);
+      else canvas.remove();
+    }
+    requestAnimationFrame(tick);
+  }
+
+  // ---------- Экспорт / импорт ----------
+
+  function exportTasks() {
+    if (!state.tasks.length) {
+      showToast('Нет задач для экспорта');
+      return;
+    }
+    const payload = { app: 'day-tasks', version: 2, exportedAt: new Date().toISOString(), tasks: state.tasks };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const d = new Date();
+    const pad = function (n) { return String(n).padStart(2, '0'); };
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'tasks-' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    showToast('Задачи экспортированы в файл');
+  }
+
+  function handleImportFile(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function () {
+      try {
+        const data = JSON.parse(String(reader.result));
+        const arr = Array.isArray(data) ? data : (data && Array.isArray(data.tasks) ? data.tasks : null);
+        if (!arr) throw new Error('bad format');
+
+        const imported = [];
+        arr.forEach(function (raw) {
+          if (!raw || typeof raw.text !== 'string' || !raw.text.trim()) return;
+          imported.push({
+            id: createId(),
+            text: raw.text.trim().slice(0, 200),
+            done: Boolean(raw.done),
+            priority: PRIORITIES.indexOf(raw.priority) !== -1 ? raw.priority : 'medium'
+          });
+        });
+
+        if (!imported.length) throw new Error('empty');
+        state.tasks = state.tasks.concat(imported);
+        saveTasks();
+        render();
+        showToast('Импортировано задач: ' + imported.length);
+      } catch (err) {
+        showToast('Не удалось прочитать файл');
+      }
+    };
+    reader.onerror = function () { showToast('Не удалось прочитать файл'); };
+    reader.readAsText(file);
+  }
+
+  // ---------- Тема ----------
+
+  function applyTheme(theme) {
+    html.dataset.theme = theme;
+    try { localStorage.setItem(THEME_KEY, theme); } catch (e) {}
+    themeBtn.setAttribute('aria-label', theme === 'light' ? 'Включить тёмную тему' : 'Включить светлую тему');
+    themeBtn.title = theme === 'light' ? 'Тёмная тема' : 'Светлая тема';
+  }
+
+  // ---------- События ----------
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    const value = input.value.trim();
+    if (!value) { input.focus(); return; }
+
+    const task = { id: createId(), text: value, done: false, priority: state.priority };
+    state.tasks.push(task);
+    saveTasks();
+
+    if (state.filter === 'done') state.filter = 'all'; // новая задача должна быть видна
+    render();
+
+    input.value = '';
+    input.focus();
+  });
+
+  priorityEl.addEventListener('click', function (e) {
+    const btn = e.target.closest('.priority__btn');
+    if (!btn) return;
+    state.priority = btn.dataset.priority;
+    updatePriorityUI();
+  });
+
+  // Чекбоксы и делегирование кликов по списку
+  list.addEventListener('change', function (e) {
+    const checkbox = e.target.closest('.task__check');
+    if (!checkbox) return;
+    const li = checkbox.closest('.task');
+    const task = findTask(li.dataset.id);
+    if (!task) return;
+
+    task.done = checkbox.checked;
+    saveTasks();
+    li.classList.toggle('completed', task.done);
+    updateStats();
+
+    if (matchesFilter(task)) {
+      updateEmpty();
+      updateToolbar();
+    } else {
+      animateOut(li, function () {
+        updateEmpty();
+        updateToolbar();
+      });
+    }
+  });
+
+  list.addEventListener('click', function (e) {
+    const li = e.target.closest('.task');
+    if (!li) return;
+    const task = findTask(li.dataset.id);
+    if (!task) return;
+
+    if (e.target.closest('.task__delete')) { deleteTask(task, li); return; }
+    if (e.target.closest('.task__dot')) { cyclePriority(task, li); return; }
+    if (e.target.closest('.task__text')) { startEdit(task, li); return; }
+  });
+
+  // Перетаскивание
+  list.addEventListener('pointerdown', function (e) {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const handle = e.target.closest('.task__handle');
+    if (!handle) return;
+    const li = handle.closest('.task');
+    if (!li || li.classList.contains('removing')) return;
+
+    e.preventDefault();
+    drag = { li: li, handle: handle, pointerId: e.pointerId, startY: e.clientY };
+    li.classList.add('dragging');
+    try { handle.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+  window.addEventListener('pointermove', onDragMove);
+  window.addEventListener('pointerup', endDrag);
+  window.addEventListener('pointercancel', endDrag);
+
+  // Фильтры
+  filtersEl.addEventListener('click', function (e) {
+    const btn = e.target.closest('.filter');
+    if (!btn) return;
+    state.filter = btn.dataset.filter;
+    render();
+  });
+
+  // Очистить выполненные
+  clearBtn.addEventListener('click', function () {
+    if (!state.tasks.some(function (t) { return t.done; })) return;
+    state.tasks = state.tasks.filter(function (t) { return !t.done; });
+    saveTasks();
+
+    const els = [];
+    for (let i = 0; i < list.children.length; i++) {
+      const el = list.children[i];
+      if (el.classList.contains('completed') && !el.classList.contains('removing')) els.push(el);
+    }
+    if (!els.length) { render(); return; }
+
+    let left = els.length;
+    els.forEach(function (el) {
+      animateOut(el, function () {
+        left--;
+        if (left === 0) { updateStats(); updateEmpty(); updateToolbar(); }
+      });
+    });
+  });
+
+  // Тема
+  let theme = html.dataset.theme === 'light' ? 'light' : 'dark';
+  applyTheme(theme);
+  themeBtn.addEventListener('click', function () {
+    theme = theme === 'light' ? 'dark' : 'light';
+    applyTheme(theme);
+  });
+
+  // Экспорт / импорт
+  exportBtn.addEventListener('click', exportTasks);
+  importBtn.addEventListener('click', function () { importFile.click(); });
+  importFile.addEventListener('change', function () {
+    const file = importFile.files && importFile.files[0];
+    handleImportFile(file);
+    importFile.value = '';
+  });
+
+  // ---------- Старт ----------
+
+  try {
+    today.textContent = new Date().toLocaleDateString('ru-RU', {
+      weekday: 'long', day: 'numeric', month: 'long'
+    });
+  } catch (e) {}
+
+  updatePriorityUI();
+  render();
+})();
+</script>
+</body>
+</html>
